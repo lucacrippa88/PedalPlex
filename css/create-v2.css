@@ -924,3 +924,23 @@ html[data-theme="light"] body.v2 { background: #2e2e2e; color: #f4f4f4; }
 html[data-theme="light"] body.v2 [style*="color: #fff"]:not([style*="background"]),
 html[data-theme="light"] body.v2 [style*="color:#fff"]:not([style*="background"]),
 html[data-theme="light"] body.v2 [style*="color: #ffffff"]:not([style*="background"]) { color: #fff !important; }
+
+/* =====================================================================
+   Visual logo designer (js/create-v2-logo.js): position / colors / size / font
+   → written as plain CSS into "Logo style" for people who don't know CSS.
+   ===================================================================== */
+body.v2 .logo-designer { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; background: #212121; border: 1px solid #393939; border-radius: 6px; }
+body.v2 .ld-hint { color: #a8a8a8; }
+body.v2 .ld-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+body.v2 .ld-pos-wrap { display: flex; flex-direction: column; gap: 4px; }
+body.v2 .ld-pos { display: grid; grid-template-columns: repeat(3, 44px); grid-auto-rows: 30px; gap: 4px; padding: 6px; background: #161616; border: 2px solid #6f6f6f; border-radius: 8px; }
+body.v2 .ld-pos button { position: relative; padding: 0; background: #2b2b2b; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
+body.v2 .ld-pos button::after { content: ""; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #6f6f6f; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+body.v2 .ld-pos button:hover { border-color: #78a9ff; }
+body.v2 .ld-pos button[aria-pressed="true"] { background: #0f62fe; border-color: #78a9ff; }
+body.v2 .ld-pos button[aria-pressed="true"]::after { background: #fff; width: 12px; height: 12px; }
+body.v2 .ld-opts { display: flex; flex-direction: column; gap: 8px; flex: 1 1 220px; min-width: 0; }
+body.v2 #editor .ld-opts input[type="number"] { width: 84px; min-height: 32px; margin-left: auto; }
+@media (max-width: 860px) {
+  body.v2 .ld-pos { grid-template-columns: repeat(3, 52px); grid-auto-rows: 44px; }
+}

@@ -76,6 +76,33 @@
                         <label class="field wide" id="fxdb-container" style="display:none;">Effects Database link <input type="text" class="create-gear-input" id="pedal-fxdb" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.effectsdatabase.com/model/..."></label>
                         <label class="field wide">Logo text <input type="text" class="create-gear-input" id="pedal-name" autocomplete="off" placeholder="Insert gear name to be displayed as logo..."></label>
                         <div class="lint wide" id="lint-name" aria-live="polite"></div>
+                        <!-- Visual logo designer: writes plain CSS into "Logo style" (#pedal-logo) for people who don't know CSS. See js/create-v2-logo.js -->
+                        <div class="logo-designer wide" id="logo-designer">
+                            <span class="cap">Logo look <span class="ld-hint">— no code needed, it fills “Logo style” for you</span></span>
+                            <div class="ld-body">
+                                <div class="ld-pos-wrap">
+                                    <span class="cap">Position</span>
+                                    <div class="ld-pos" id="ld-pos" role="group" aria-label="Logo position">
+                                        <button type="button" data-pos="t-l" title="Top left" aria-label="Top left" aria-pressed="false"></button>
+                                        <button type="button" data-pos="t-c" title="Top center" aria-label="Top center" aria-pressed="false"></button>
+                                        <button type="button" data-pos="t-r" title="Top right" aria-label="Top right" aria-pressed="false"></button>
+                                        <button type="button" data-pos="m-l" title="Middle left" aria-label="Middle left" aria-pressed="false"></button>
+                                        <button type="button" data-pos="m-c" title="Center" aria-label="Center" aria-pressed="false"></button>
+                                        <button type="button" data-pos="m-r" title="Middle right" aria-label="Middle right" aria-pressed="false"></button>
+                                        <button type="button" data-pos="b-l" title="Bottom left" aria-label="Bottom left" aria-pressed="false"></button>
+                                        <button type="button" data-pos="b-c" title="Bottom center" aria-label="Bottom center" aria-pressed="false"></button>
+                                        <button type="button" data-pos="b-r" title="Bottom right" aria-label="Bottom right" aria-pressed="false"></button>
+                                    </div>
+                                </div>
+                                <div class="ld-opts">
+                                    <label class="opt"><input type="checkbox" id="ld-color-on"> Text color <input type="color" id="ld-color" value="#ffffff" disabled></label>
+                                    <label class="opt"><input type="checkbox" id="ld-bg-on"> Background <input type="color" id="ld-bg" value="#000000" disabled></label>
+                                    <label class="opt"><input type="checkbox" id="ld-size-on"> Size (px) <input type="number" id="ld-size" value="18" min="6" max="120" step="1" disabled></label>
+                                    <label class="field">Font <select id="ld-font"><option value="">— default —</option></select></label>
+                                    <div><button type="button" class="bx--btn bx--btn--sm bx--btn--tertiary" id="ld-reset" style="color:#ffffff">Reset logo look</button></div>
+                                </div>
+                            </div>
+                        </div>
                         <label class="field wide adv-only">Logo style <input type="text" class="create-gear-input" id="pedal-logo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Set valid CSS to style the logo..."></label>
                         <div class="lint wide adv-only" id="lint-logo" aria-live="polite"></div>
                     </div>
@@ -869,6 +896,8 @@ $(function() {
 <script src="js/create-v2-ui.js"></script>
 <!-- Live HTML/CSS checker + allowed-rules + fonts list (mirrors backend/CREATE_GEAR.php, never replaces it) -->
 <script src="js/create-v2-help.js"></script>
+<!-- Visual logo designer (position / colors / size / font → "Logo style") -->
+<script src="js/create-v2-logo.js"></script>
 <!-- Template picker -->
 <script src="js/create-v2-templates.js"></script>
 

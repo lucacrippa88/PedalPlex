@@ -21,7 +21,7 @@
             "line-height", "transform", "height", "width", "border-radius", "box-shadow", "background-size",
             "background-image", "text-align", "background", "rotate", "overflow", "white-space", "text-shadow",
             "text-decoration", "text-decoration-style", "text-decoration-line", "text-decoration-color",
-            "outline", "outline-offset"],
+            "outline", "outline-offset", "float"],
         generic: ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "inherit", "initial", "unset"]
     };
     // Only used to say "something is not accepted" (never shown, never described). Server stays authoritative.
@@ -284,4 +284,6 @@
 
     // exposed for tests
     window.__gearLint = { name: lintName, logo: lintLogo };
+    // exposed for js/create-v2-logo.js (visual logo designer): resolves to [{names:[...], label, src}]
+    window.__gearFonts = loadFonts;
 })();
