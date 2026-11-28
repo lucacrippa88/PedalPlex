@@ -1,4 +1,4 @@
-/* Gear Builder v2 — visual logo designer (position / colors / size / font).
+/* Gear Builder v2 — visual logo designer (position / colors / size).
  *
  * For people who don't know CSS: the controls below WRITE plain CSS declarations into the
  * "Logo style" field (#pedal-logo), exactly as if the user had typed them. Nothing new is saved:
@@ -13,7 +13,7 @@
     "use strict";
 
     var POS_PROPS = ["top", "bottom", "left", "right", "transform", "text-align", "white-space"];
-    var MANAGED = POS_PROPS.concat(["color", "background-color", "padding", "font-size", "font-family"]);
+    var MANAGED = POS_PROPS.concat(["color", "background-color", "padding", "font-size"]);
     var EDGE = "5px";            // same distance from the edge as the default logo (.pedal-name: bottom: 5px)
     var BG_PAD = "2px 6px";      // breathing room added with a background color
     var POS_CODES = ["t-l", "t-c", "t-r", "m-l", "m-c", "m-r", "b-l", "b-c", "b-r"];
@@ -72,7 +72,7 @@
     // ---------- field → designer model ----------
     // Returns the model plus `ok`: false when the field uses something the designer cannot show.
     function fromField(list) {
-        var f = { pos: null, color: null, bg: null, size: null, font: null, ok: true };
+        var f = { pos: null, color: null, bg: null, size: null, ok: true };
         list.forEach(function (d) { if (MANAGED.indexOf(d.p) === -1) f.ok = false; });
 
         if (POS_PROPS.some(function (p) { return get(list, p) != null; })) {
@@ -96,13 +96,11 @@
             var m = /^(\d+(?:\.\d+)?)px$/i.exec(s.trim());
             if (m) f.size = String(parseFloat(m[1])); else f.ok = false;
         }
-        var ff = get(list, "font-family");
-        if (ff != null) f.font = ff.split(",")[0].trim().replace(/^["']|["']$/g, "") || null;
         return f;
     }
 
     function sig(m) {
-        return JSON.stringify([m.pos, m.color, m.bg, m.size, m.font && m.font.toLowerCase()]);
+        return JSON.stringify([m.pos, m.color, m.bg, m.size]);
     }
 
     $(function () {
@@ -110,9 +108,8 @@
         var colorOn = document.getElementById("ld-color-on"), colorEl = document.getElementById("ld-color");
         var bgOn = document.getElementById("ld-bg-on"), bgEl = document.getElementById("ld-bg");
         var sizeOn = document.getElementById("ld-size-on"), sizeEl = document.getElementById("ld-size");
-        var fontEl = document.getElementById("ld-font");
         var $pos = $("#ld-pos");
-        if (!$logo.length || !colorOn || !fontEl || !$pos.length) return;
+        if (!$logo.length || !colorOn || !$pos.length) return;
 
         // ---------- controls → model ----------
         function state() {
@@ -123,24 +120,8 @@
                 pos: pressed,
                 color: colorOn.checked ? colorEl.value.toLowerCase() : null,
                 bg: bgOn.checked ? bgEl.value.toLowerCase() : null,
-                size: size,
-                font: fontEl.value || null
+                size: size
             };
-        }
-
-        function ensureFontOption(name) {
-            $(fontEl).find("option[data-custom]").remove();
-            if (!name) { fontEl.value = ""; return; }
-            var low = name.toLowerCase(), found = null;
-            Array.prototype.forEach.call(fontEl.options, function (o) { if (o.value.toLowerCase() === low) found = o; });
-            if (!found) {
-                found = document.createElement("option");
-                found.value = name;
-                found.textContent = name + " (custom)";
-                found.setAttribute("data-custom", "1");
-                fontEl.appendChild(found);
-            }
-            fontEl.value = found.value;
         }
 
         function apply(f) {
@@ -153,13 +134,17 @@
             if (f.bg) bgEl.value = f.bg;
             sizeOn.checked = f.size != null; sizeEl.disabled = !sizeOn.checked;
             if (f.size) sizeEl.value = f.size;
-            ensureFontOption(f.font);
         }
 
-        // field → controls (only when they really differ, so typing in a control is never overwritten)
+        // field → controls. Only when the TEXT of the field changed since we last looked at it:
+        // a real click on a checkbox fires "input" (→ preview rebuild → this function) BEFORE "change"
+        // has written anything, and re-reading the still-unchanged field would un-tick the checkbox.
+        var lastLogo = null;
         function readField() {
-            if (document.activeElement === sizeEl) return;
-            var f = fromField(parse($logo.val()));
+            var v = $logo.val() || "";
+            if (v === lastLogo) return;
+            lastLogo = v;
+            var f = fromField(parse(v));
             if (sig(f) !== sig(state())) apply(f);
         }
 
@@ -167,7 +152,9 @@
         function write(mutate) {
             var list = parse($logo.val());
             mutate(list);
-            $logo.val(serialize(list)).trigger("input"); // same event a typed change fires: preview + checker update
+            var v = serialize(list);
+            lastLogo = v;
+            $logo.val(v).trigger("input"); // same event a typed change fires: preview + checker update
         }
 
         // ---------- wiring ----------
@@ -220,13 +207,9 @@
             write(function (list) { set(list, "font-size", n + "px"); });
         });
 
-        $(fontEl).on("change", function () {
-            write(function (list) { set(list, "font-family", fontEl.value || null); });
-        });
-
         $("#ld-reset").on("click", function () {
             write(function (list) {
-                POS_PROPS.concat(["color", "font-size", "font-family"]).forEach(function (p) { set(list, p, null); });
+                POS_PROPS.concat(["color", "font-size"]).forEach(function (p) { set(list, p, null); });
                 var pad = get(list, "padding");
                 if (get(list, "background-color") != null && pad != null && norm(pad) === norm(BG_PAD)) set(list, "padding", null);
                 set(list, "background-color", null);
@@ -237,20 +220,6 @@
         $logo.on("input change", readField);
         // syncUIFromJSON fills #pedal-logo without events, then re-renders the preview
         new MutationObserver(readField).observe(document.getElementById("pedal-box"), { childList: true });
-
-        // fonts: same list as the "Fonts you can use" panel
-        if (typeof window.__gearFonts === "function") {
-            window.__gearFonts().then(function (fonts) {
-                fonts.slice().sort(function (a, b) { return a.label.toLowerCase().localeCompare(b.label.toLowerCase()); })
-                    .forEach(function (f) {
-                        var o = document.createElement("option");
-                        o.value = f.names[0];
-                        o.textContent = f.label;
-                        fontEl.appendChild(o);
-                    });
-                apply(fromField(parse($logo.val())));
-            });
-        }
 
         readField();
     });
