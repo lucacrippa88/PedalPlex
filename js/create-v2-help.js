@@ -284,4 +284,6 @@
 
     // exposed for tests
     window.__gearLint = { name: lintName, logo: lintLogo };
+    // exposed for js/create-v2-logo.js (line editor font menu): resolves to [{names:[...], label, src}]
+    window.__gearFonts = loadFonts;
 })();

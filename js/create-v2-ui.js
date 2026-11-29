@@ -187,8 +187,8 @@
     // true when a loaded gear uses something that Simple mode hides
     function usesAdvanced(p) {
         if (!p) return false;
-        // a logo style that the visual logo designer can show (js/create-v2-logo.js) does not require Advanced
-        var logoNeedsAdv = p.logo && !(window.__logoDesigner && window.__logoDesigner.covers(p.logo));
+        // a logo (text + style) that the visual logo designer can show (js/create-v2-logo.js) does not require Advanced
+        var logoNeedsAdv = (p.logo || p.name) && !(window.__logoDesigner && window.__logoDesigner.covers(p.logo, p.name));
         if (p.description || logoNeedsAdv || p.category || p["knobs-style"] || p["knobs-inner-color"]) return true;
         if (p["knobs-color"] && p["knobs-color"].toLowerCase() !== "#191919") return true;
         if (p["knobs-border"] && p["knobs-border"].toLowerCase() !== "#424242") return true;
