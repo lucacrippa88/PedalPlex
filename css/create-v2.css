@@ -957,6 +957,8 @@ body.v2 .ld-custom { display: none; flex-wrap: wrap; gap: 8px; align-items: cent
 body.v2 .ld-custom-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 body.v2 .logo-designer.is-custom .ld-custom { display: flex; }
 body.v2 .logo-designer.is-custom .ld-lines, body.v2 .logo-designer.is-custom .ld-foot { display: none; }
+/* in Advanced the raw "Logo text" / "Logo style" fields are visible: no need for the notice */
+body.v2:not(.simple) .logo-designer.is-custom { display: none; }
 @media (max-width: 860px) {
   body.v2 .ld-ib { width: 36px; height: 36px; }
   body.v2 .ld-pos { grid-template-columns: repeat(3, 38px); grid-auto-rows: 38px; }
