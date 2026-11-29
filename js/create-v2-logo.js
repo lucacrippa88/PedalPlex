@@ -22,7 +22,7 @@
     var POS_CODES = ["t-l", "t-c", "t-r", "m-l", "m-c", "m-r", "b-l", "b-c", "b-r"];
     var ALIGNS = ["left", "center", "right"];
     var LINE_PROPS = ["font-family", "font-size", "color", "background-color", "padding"];
-    var MAX_LINES = 6, SIZE_MIN = 6, SIZE_MAX = 120;
+    var MAX_LINES = 6, SIZE_MIN = 6, SIZE_MAX = 120, GAP_MIN = -20, GAP_MAX = 60;
 
     // ---------- tiny CSS helpers ----------
     function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/\s+/g, ""); }
@@ -85,12 +85,12 @@
     }
 
     // ---------- lines (Logo text) ----------
-    function blank() { return { text: "", font: "", size: "", color: "", bg: "", align: "center" }; }
-    function isPlain(l) { return !l.font && !l.size && !l.color && !l.bg && l.align === "center"; }
+    function blank() { return { text: "", font: "", size: "", color: "", bg: "", align: "center", gap: "" }; }
+    function isPlain(l) { return !l.font && !l.size && !l.color && !l.bg && l.align === "center" && !l.gap; }
     function esc(s) { return String(s).replace(/[<>$]/g, "").replace(/&/g, "&amp;"); }
     function fam(name) { return /^[A-Za-z0-9_-]+$/.test(name) ? name : "'" + name.replace(/['"]/g, "") + "'"; }
 
-    function lineHtml(l) {
+    function lineHtml(l, first) {
         var d = [];
         if (l.font) d.push("font-family: " + fam(l.font));
         if (l.size) d.push("font-size: " + l.size + "px");
@@ -98,13 +98,15 @@
         if (l.bg) { d.push("background-color: " + l.bg); d.push("padding: " + BG_PAD); }
         var inner = esc(l.text);
         if (d.length) inner = '<span style="' + d.join("; ") + ';">' + inner + "</span>";
-        return '<div style="text-align: ' + l.align + ';">' + inner + "</div>";
+        // space above a line only makes sense between lines: the first line ignores it
+        var box = "text-align: " + l.align + (l.gap && !first ? "; margin-top: " + l.gap + "px" : "") + ";";
+        return '<div style="' + box + '">' + inner + "</div>";
     }
     function buildName(lines) {
         var full = lines.filter(function (l) { return l.text.trim() !== ""; });
         if (!full.length) return "";
         if (full.length === 1 && isPlain(full[0])) return esc(full[0].text.trim()); // simplest form: plain text
-        return full.map(lineHtml).join("");
+        return full.map(function (l, i) { return lineHtml(l, i === 0); }).join("");
     }
 
     function parseSpan(span, line) {
@@ -141,8 +143,17 @@
         if (div.attributes.length > 1 || (div.attributes.length === 1 && div.attributes[0].name !== "style")) return null;
         var line = blank(), list = parse(div.getAttribute("style") || "");
         for (var i = 0; i < list.length; i++) {
-            if (list[i].p !== "text-align" || ALIGNS.indexOf(list[i].v.toLowerCase()) === -1) return null;
-            line.align = list[i].v.toLowerCase();
+            var d = list[i];
+            if (d.p === "text-align" && ALIGNS.indexOf(d.v.toLowerCase()) !== -1) { line.align = d.v.toLowerCase(); continue; }
+            if (d.p === "margin-top") {
+                var m = /^(-?\d+(?:\.\d+)?)(?:px)?$/i.exec(d.v);
+                if (!m) return null;
+                var g = parseFloat(m[1]);
+                if (g < GAP_MIN || g > GAP_MAX) return null;
+                line.gap = g === 0 ? "" : String(g);
+                continue;
+            }
+            return null;
         }
         var kids = div.childNodes;
         if (kids.length === 0) return line;
@@ -177,8 +188,9 @@
     var ROW =
         '<div class="ld-line">' +
           '<input type="text" class="ld-text" maxlength="60" placeholder="Line text" aria-label="Line text" autocomplete="off">' +
-          '<select class="ld-font" aria-label="Font"></select>' +
+          '<button type="button" class="ld-font" aria-haspopup="listbox" aria-expanded="false" aria-label="Font"><span class="ld-font-t">Font</span><span class="ld-chev" aria-hidden="true">&#9662;</span></button>' +
           '<input type="number" class="ld-size" min="' + SIZE_MIN + '" max="' + SIZE_MAX + '" step="1" placeholder="px" title="Size in px (empty = default)" aria-label="Size in px">' +
+          '<label class="ld-gap-w" title="Space above this line (px)"><span aria-hidden="true">&#8597;</span><input type="number" class="ld-gap" min="' + GAP_MIN + '" max="' + GAP_MAX + '" step="1" placeholder="0" aria-label="Space above this line in px"></label>' +
           '<label class="ld-cw" title="Text color"><input type="checkbox" class="ld-on ld-color-on" aria-label="Use text color"><span>A</span><input type="color" class="ld-color" value="#ffffff" aria-label="Text color"></label>' +
           '<label class="ld-cw" title="Background"><input type="checkbox" class="ld-on ld-bg-on" aria-label="Use background"><span>Bg</span><input type="color" class="ld-bg" value="#000000" aria-label="Background color"></label>' +
           '<span class="ld-al" role="group" aria-label="Alignment">' +
@@ -201,23 +213,96 @@
         var lines = [blank()], fonts = [], lastName = null, lastLogo = null;
 
         // ----- fonts (same list as the "Fonts you can use" panel) -----
-        function fillFonts($sel, current) {
-            $sel.empty().append($("<option>").val("").text("Font"));
-            var found = !current;
-            fonts.forEach(function (f) {
-                $sel.append($("<option>").val(f.names[0]).text(f.label));
-                if (f.names.some(function (n) { return n.toLowerCase() === current.toLowerCase(); })) { found = true; current = f.names[0]; }
+        var fontsLoaded = false;
+        function findFont(name) {
+            var low = String(name || "").toLowerCase(), hit = null;
+            if (!low) return null;
+            fonts.some(function (f) {
+                if (f.names.some(function (n) { return n.toLowerCase() === low; })) { hit = f; return true; }
+                return false;
             });
-            if (!found) $sel.append($("<option>").val(current).text(current + " (custom)"));
-            $sel.val(current || "");
+            return hit;
+        }
+        // the button shows the current font written IN that font
+        function setFontBtn($b, current) {
+            var f = findFont(current), value = f ? f.names[0] : (current || "");
+            $b.attr("data-value", value);
+            $b.find(".ld-font-t")
+                .text(!value ? "Font" : f ? f.label : (fontsLoaded ? value + " (custom)" : value))
+                .css("font-family", value ? fam(value) : "");
+        }
+
+        // ----- font picker: one popup shared by all rows, every font shown in its own face -----
+        var $pop = null, popBtn = null, io = null;
+        function buildPop() {
+            if ($pop) return;
+            $pop = $('<div class="ld-pop" role="listbox" aria-label="Fonts"></div>').appendTo("body");
+            $pop.append('<div class="ld-opt ld-opt-none" role="option" tabindex="-1" data-value=""><span class="ld-opt-l">Default font</span></div>');
+            if ("IntersectionObserver" in window) {
+                io = new IntersectionObserver(function (es) {
+                    es.forEach(function (e) {
+                        if (!e.isIntersecting) return;
+                        e.target.style.fontFamily = fam(e.target.getAttribute("data-font")); // downloads the font file only now
+                        io.unobserve(e.target);
+                    });
+                }, { root: $pop[0], rootMargin: "200px" });
+            }
+            fonts.forEach(function (f) {
+                var $o = $('<div class="ld-opt" role="option" tabindex="-1"><span class="ld-opt-s"></span><span class="ld-opt-l"></span></div>');
+                $o.attr("data-value", f.names[0]).find(".ld-opt-l").text(f.label);
+                var smp = $o.find(".ld-opt-s")[0];
+                smp.setAttribute("data-font", f.names[0]);
+                if (io) io.observe(smp); else smp.style.fontFamily = fam(f.names[0]);
+                $pop.append($o);
+            });
+        }
+        function closePop(refocus) {
+            if (!$pop || !$pop.hasClass("open")) return;
+            $pop.removeClass("open");
+            $(popBtn).attr("aria-expanded", "false");
+            if (refocus) popBtn.focus();
+            popBtn = null;
+        }
+        function openPop(btn) {
+            closePop(false);
+            buildPop();
+            popBtn = btn;
+            var $b = $(btn), cur = $b.attr("data-value") || "";
+            var sample = (lines[idx(btn)].text || "").trim() || "Fuzz Face 123";
+            $pop.find(".ld-opt-s").text(sample);
+            var sel = null;
+            $pop.find(".ld-opt").each(function () {
+                var on = this.getAttribute("data-value") === cur;
+                this.setAttribute("aria-selected", String(on));
+                if (on) sel = this;
+            });
+            var r = btn.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+            var width = Math.min(Math.max(r.width, 300), vw - 16);
+            var below = vh - r.bottom - 8, above = r.top - 8, up = below < 200 && above > below;
+            $pop.css({
+                left: Math.min(Math.max(8, r.left), vw - width - 8), width: width,
+                maxHeight: Math.max(120, Math.min(320, up ? above : below)),
+                top: up ? "auto" : r.bottom + 2, bottom: up ? vh - r.top + 2 : "auto"
+            }).addClass("open");
+            $b.attr("aria-expanded", "true");
+            (sel || $pop.find(".ld-opt")[0]).focus({ preventScroll: true });
+            if (sel) sel.scrollIntoView({ block: "nearest" });
+        }
+        function choosePop(opt) {
+            var btn = popBtn, value = opt.getAttribute("data-value");
+            lines[idx(btn)].font = value;
+            setFontBtn($(btn), value);
+            closePop(true);
+            commit();
         }
 
         // ----- rows -----
         function buildRow(l, i) {
             var $r = $(ROW);
             $r.find(".ld-text").val(l.text);
-            fillFonts($r.find(".ld-font"), l.font);
+            setFontBtn($r.find(".ld-font"), l.font);
             $r.find(".ld-size").val(l.size);
+            $r.find(".ld-gap").val(l.gap);
             $r.find(".ld-color-on").prop("checked", !!l.color);
             if (l.color) $r.find(".ld-color").val(l.color);
             $r.find(".ld-bg-on").prop("checked", !!l.bg);
@@ -228,6 +313,7 @@
             return $r;
         }
         function render() {
+            closePop(false);
             $lines.empty();
             lines.forEach(function (l, i) { $lines.append(buildRow(l, i)); });
             $("#ld-add").prop("disabled", lines.length >= MAX_LINES);
@@ -275,8 +361,40 @@
             lines[idx(this)].text = clean;
             commit();
         });
-        $lines.on("change", ".ld-font", function () {
-            lines[idx(this)].font = this.value;
+        $lines.on("click", ".ld-font", function () {
+            if (popBtn === this) closePop(false); else openPop(this);
+        });
+        $lines.on("keydown", ".ld-font", function (e) {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); openPop(this); }
+        });
+        $(document).on("click", ".ld-pop .ld-opt", function () { choosePop(this); });
+        $(document).on("keydown", ".ld-pop .ld-opt", function (e) {
+            var $o = $pop.find(".ld-opt"), i = $o.index(this);
+            if (e.key === "ArrowDown") { e.preventDefault(); $o.eq(Math.min(i + 1, $o.length - 1)).focus(); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); $o.eq(Math.max(i - 1, 0)).focus(); }
+            else if (e.key === "Home") { e.preventDefault(); $o.first().focus(); }
+            else if (e.key === "End") { e.preventDefault(); $o.last().focus(); }
+            else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choosePop(this); }
+            else if (e.key === "Escape") { e.preventDefault(); closePop(true); }
+            else if (e.key === "Tab") closePop(false);
+        });
+        document.addEventListener("mousedown", function (e) {
+            if ($pop && $pop.hasClass("open") && !$(e.target).closest(".ld-pop, .ld-font").length) closePop(false);
+        }, true);
+        document.addEventListener("scroll", function (e) { // the popup is fixed: close it when the page moves under it
+            if ($pop && $pop.hasClass("open") && !$pop[0].contains(e.target)) closePop(false);
+        }, true);
+        window.addEventListener("resize", function () { closePop(false); });
+        $lines.on("input", ".ld-gap", function () { // live, only for sensible values ("-" on the way to "-5" is ignored)
+            var n = parseFloat(this.value);
+            if (this.value === "") { lines[idx(this)].gap = ""; commit(); }
+            else if (n >= GAP_MIN && n <= GAP_MAX) { lines[idx(this)].gap = n === 0 ? "" : String(n); commit(); }
+        });
+        $lines.on("change", ".ld-gap", function () { // leaving the box: fix out-of-range values
+            if (this.value === "") return;
+            var n = Math.min(GAP_MAX, Math.max(GAP_MIN, parseFloat(this.value) || 0));
+            this.value = n;
+            lines[idx(this)].gap = n === 0 ? "" : String(n);
             commit();
         });
         $lines.on("input", ".ld-size", function () { // live, only for sensible values ("1" on the way to "18" is ignored)
@@ -369,8 +487,9 @@
         if (typeof window.__gearFonts === "function") {
             window.__gearFonts().then(function (list) {
                 fonts = list.slice().sort(function (a, b) { return a.label.toLowerCase().localeCompare(b.label.toLowerCase()); });
-                // refill the menus in place (a full render() would drop the focus of someone already typing)
-                $lines.find(".ld-font").each(function (i) { fillFonts($(this), lines[i] ? lines[i].font : ""); });
+                fontsLoaded = true;
+                // refresh the buttons in place (a full render() would drop the focus of someone already typing)
+                $lines.find(".ld-font").each(function (i) { setFontBtn($(this), lines[i] ? lines[i].font : ""); });
             });
         }
 
