@@ -12,7 +12,8 @@ function _gearCardIfCatalog(pedal, $pedalDiv, userRole) {
 }
 
 // A gear with presets (gear presets or users' presets) can't have its control names changed, because presets store
-// the values by label: only upper/lower case changes are allowed (the server enforces the same rule).
+// the values by label: the characters must stay the same, upper/lower case is free (the server enforces the same rule).
+// The field is free while typing; when the user leaves it, a label that differs (ignoring case) is restored.
 function lockControlNamesIfHasPresets(iframe, gearId) {
   const token = localStorage.getItem('authToken');
   fetch('https://api.pedalplex.com/GEAR_HAS_PRESETS.php?id=' + encodeURIComponent(gearId), {
@@ -26,21 +27,33 @@ function lockControlNamesIfHasPresets(iframe, gearId) {
     if (!$) return;
 
     const $controls = $('#controls');
+
+    // Remember the original label of every existing control (only once)
     $controls.find('.ctrl-label').each(function () {
-      $(this).data('lockedLabel', $(this).val())
-             .attr('title', 'This gear has presets: only upper/lower case changes are allowed');
+      if ($(this).data('lockedLabel') === undefined) $(this).data('lockedLabel', $(this).val());
     });
-    $controls.on('input.lockLabel', '.ctrl-label', function () {
-      const locked = $(this).data('lockedLabel');
-      if (locked === undefined) return; // control added after the gear was opened: free to name
-      if (String($(this).val()).toLowerCase() !== String(locked).toLowerCase()) {
-        $(this).val($(this).data('lastValidLabel') !== undefined ? $(this).data('lastValidLabel') : locked);
-      } else {
-        $(this).data('lastValidLabel', $(this).val());
-      }
-    });
-    $controls.before('<div style="margin:8px 0;padding:8px 12px;border-left:3px solid #f1c21b;background:rgba(241,194,27,0.1);font-size:0.85rem;">' +
-      'This gear has presets: control names can only change in upper/lower case, and existing controls can\'t be removed.</div>');
+
+    $controls.off('.lockLabel')
+      .on('input.lockLabel', '.ctrl-label', function () {
+        const locked = $(this).data('lockedLabel');
+        if (locked === undefined) return; // control added after the gear was opened: free to name
+        const same = String($(this).val()).toLowerCase() === String(locked).toLowerCase();
+        $(this).css('outline', same ? '' : '2px solid #da1e28');
+      })
+      .on('change.lockLabel', '.ctrl-label', function () {
+        const locked = $(this).data('lockedLabel');
+        if (locked === undefined) return;
+        if (String($(this).val()).toLowerCase() !== String(locked).toLowerCase()) {
+          $(this).val(locked).css('outline', '').trigger('input');
+        }
+      });
+
+    // Single notice, whatever the number of controls or of times this runs
+    const doc = win.document;
+    if (!doc.getElementById('presets-lock-notice')) {
+      $controls.before('<div id="presets-lock-notice" style="margin:8px 0;padding:8px 12px;border-left:3px solid #f1c21b;background:rgba(241,194,27,0.1);font-size:0.85rem;">' +
+        'This gear has presets: control names must keep the same characters (only upper/lower case can change).</div>');
+    }
   })
   .catch(err => console.error('GEAR_HAS_PRESETS check failed:', err));
 }
