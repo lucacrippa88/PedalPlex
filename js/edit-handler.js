@@ -11,6 +11,40 @@ function _gearCardIfCatalog(pedal, $pedalDiv, userRole) {
   return $pedalDiv;
 }
 
+// A gear with presets (gear presets or users' presets) can't have its control names changed, because presets store
+// the values by label: only upper/lower case changes are allowed (the server enforces the same rule).
+function lockControlNamesIfHasPresets(iframe, gearId) {
+  const token = localStorage.getItem('authToken');
+  fetch('https://api.pedalplex.com/GEAR_HAS_PRESETS.php?id=' + encodeURIComponent(gearId), {
+    headers: token ? { Authorization: 'Bearer ' + token } : {}
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data || !data.hasPresets) return;
+    const win = iframe.contentWindow;
+    const $ = win && win.$;
+    if (!$) return;
+
+    const $controls = $('#controls');
+    $controls.find('.ctrl-label').each(function () {
+      $(this).data('lockedLabel', $(this).val())
+             .attr('title', 'This gear has presets: only upper/lower case changes are allowed');
+    });
+    $controls.on('input.lockLabel', '.ctrl-label', function () {
+      const locked = $(this).data('lockedLabel');
+      if (locked === undefined) return; // control added after the gear was opened: free to name
+      if (String($(this).val()).toLowerCase() !== String(locked).toLowerCase()) {
+        $(this).val($(this).data('lastValidLabel') !== undefined ? $(this).data('lastValidLabel') : locked);
+      } else {
+        $(this).data('lastValidLabel', $(this).val());
+      }
+    });
+    $controls.before('<div style="margin:8px 0;padding:8px 12px;border-left:3px solid #f1c21b;background:rgba(241,194,27,0.1);font-size:0.85rem;">' +
+      'This gear has presets: control names can only change in upper/lower case, and existing controls can\'t be removed.</div>');
+  })
+  .catch(err => console.error('GEAR_HAS_PRESETS check failed:', err));
+}
+
 // Edit gears in catalog page
 function setupEditPedalHandler(pedals) {
   $(document).on("click", ".edit-btn", function () {
@@ -42,14 +76,14 @@ function setupEditPedalHandler(pedals) {
       }
 
 
-      // Optional: disable certain buttons for "locked" pedals
+      // Locked pedals (template / reviewing / public): only the admin can delete them; save is also allowed to the author
       const isLockedStatus = ["template", "reviewing", "public"].includes((pedal.published || "").toLowerCase());
       let boolConfirmBtn = true;
       let boolDenyBtn = true;
       let boolCancelBtn = true;
-      if (isLockedStatus && window.currentUser.role !== "admin") {
-          boolConfirmBtn = false;
+      if (isLockedStatus && !isAdmin) {
           boolDenyBtn = false;
+          if (!isAuthor) boolConfirmBtn = false;
       }
 
       const pedalCopy = JSON.parse(JSON.stringify(pedal));
@@ -108,6 +142,8 @@ function setupEditPedalHandler(pedals) {
 
                 spinner.style.display = 'none';
                 iframe.style.display = 'block';
+
+                lockControlNamesIfHasPresets(iframe, pedal._id);
               }
             }, 100);
           });
@@ -252,8 +288,11 @@ function setupEditPedalHandler(pedals) {
             Swal.hideLoading();
             if (data.success) {
               const oldPedalId = pedal._id;
+              // The server sends a public gear edited by a non-admin back to "unverified" (admin re-approval needed)
+              const demoted = window.currentUser.role !== 'admin' && (pedal.published || '').toLowerCase() === 'public';
               const savedPedal = {
                 ...updated,
+                ...(demoted ? { published: 'unverified' } : {}),
                 _id: data.id || updated._id || oldPedalId,
                 _rev: data.rev || updated._rev,
                 canEdit: true
@@ -284,6 +323,7 @@ function setupEditPedalHandler(pedals) {
               updatePedalCountsFromServer();
               Swal.fire({
                 title: 'Gear saved!',
+                text: demoted ? 'The gear is now "unverified" until an admin approves your changes.' : undefined,
                 icon: 'success',
                 confirmButtonText: 'OK',
                 customClass: { confirmButton: 'bx--btn bx--btn--primary' }

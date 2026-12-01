@@ -1605,9 +1605,9 @@ function wrapGearCard(pedal, $pedalDiv, userRole, options = {}) {
     $actions.append($details);
   }
 
-  // Edit button (admin, or the author while the gear is not public)
+  // Edit button (admin, or the author of the gear)
   if (!hideEdit && window.currentUser) {
-    const canFullEdit = isAdminUser || (isAuthorUser && published !== 'public');
+    const canFullEdit = isAdminUser || isAuthorUser;
 
     if (canFullEdit) {
       const $editBtn = $('<button>')

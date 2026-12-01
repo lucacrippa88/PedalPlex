@@ -784,7 +784,7 @@ function updatePedalCountsFromServer(activeFilter = null) {
       countsHtml += `, Review: <span class="status-filter ${isActive("reviewing")}" data-filter="reviewing" ${reviewingStyle}>${counts.reviewing}</span>`;
       countsHtml += `, Template: <span class="status-filter ${isActive("template")}" data-filter="template">${counts.template}</span>`;
 
-      countsHtml += `, By me: <span>${counts.publicByMe}</span>`;
+      countsHtml += `, By me: <span class="status-filter ${isActive("publicByMe")}" data-filter="publicByMe">${counts.publicByMe}</span>`;
 
       if (window.currentUser?.role === "admin") {
         countsHtml += `, By users: <span>${counts.byUsers}</span>`;
