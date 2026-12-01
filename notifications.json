@@ -1,5 +1,12 @@
 [
   {
+    "id": "feat-edit-own-gear",
+    "date": "2026-12-01",
+    "title": "Edit your own Gear",
+    "text": "You can now edit the Gears you created, even after they are public. Edited public Gears go back to unverified until an admin approves them again. Use the new \"By me\" filter to find your Gears.",
+    "link": "gears"
+  },
+  {
     "id": "feat-catalog-brand-filter",
     "date": "2026-11-20",
     "title": "Filter by brand",
