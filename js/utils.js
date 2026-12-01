@@ -932,8 +932,8 @@ function renderPedalControls(pedal, $pedalDiv) {
           const color = colors[index] || "#000000";
           led.css("background-color", color);
           led.css("box-shadow", color === "#000000" ?
-            "inset -2px -2px 2px rgba(255, 255, 255, 0.3), inset 1px 1px 2px rgba(0, 0, 0, 0.6)" :
-            `0 0 12px 4px ${color}, 0 0 20px 6px ${color}`);
+            "0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 0 2px rgba(0, 0, 0, 0.7), inset -2px -2px 3px rgba(255, 255, 255, 0.5), inset 1px 1px 2px rgba(0, 0, 0, 0.6)" :
+            `0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 12px 4px ${color}, 0 0 20px 6px ${color}`);
           control.value = index; // update value in control object
           led.data("colorIndex", index);
           if (!$pedalDiv.data("subplexInvalidated")) {
